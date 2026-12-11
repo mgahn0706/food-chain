@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { myPlayer, useIsHost, usePlayersList } from "@/multiplayer/room";
+import { myPlayer, useIsHost, usePlayersList, usePlayerState } from "@/multiplayer/room";
 import type { AnimalId } from "@/game/types/animal";
 import { animalNameMap } from "@/assets/utils/animalNameMap";
 import Tilt from "react-parallax-tilt";
@@ -30,41 +29,19 @@ export default function PeekingPhase({
 
   const peekingCount = myRole ? ANIMALS[myRole].peekingCount ?? 1 : 1;
 
-  /* ===================== STATE ===================== */
-  const [targets, setTargets] = useState<(string | null)[]>(
-    Array(peekingCount).fill(null)
+  const [targets, setTargets] = usePlayerState<(string | null)[]>(
+    me,
+    "peekTargets",
+    Array.from({ length: peekingCount }, () => null)
   );
-  const [revealed, setRevealed] = useState<boolean[]>(
-    Array(peekingCount).fill(false)
+  const [results, setResults] = usePlayerState<({ name: string; role: AnimalId } | null)[]>(
+    me,
+    "peekResults",
+    Array.from({ length: peekingCount }, () => null)
   );
-
-  /* ===================== 후보 ===================== */
-  const peekTargets = useMemo(
-    () =>
-      players.filter(
-        (p) => p.id !== me.id && p.id !== hostId && p.getState("role")
-      ),
-    [players, me.id, hostId]
+  const peekTargets = players.filter(
+    (player) => player.id !== me.id && player.id !== hostId && player.getState("role")
   );
-
-  /* ===================== 공개 역할 계산 ===================== */
-  const revealedRoles = useMemo(() => {
-    return targets.map((targetId, idx) => {
-      if (!targetId || !revealed[idx]) return null;
-
-      const p = peekTargets.find((x) => x.id === targetId);
-      if (!p) return null;
-
-      const role = p.getState("role") as AnimalId | null;
-      if (!role) return null;
-
-      if (role === "CHAMELEON") {
-        return (p.getState("camouflagedTo") as AnimalId | null) || "CHAMELEON";
-      }
-
-      return role;
-    });
-  }, [targets, revealed, peekTargets]);
 
   if (isHost) {
     return (
@@ -112,6 +89,7 @@ export default function PeekingPhase({
       <div className="grid w-full max-w-md gap-6">
         {targets.map((targetId, idx) => {
           const targetPlayer = peekTargets.find((p) => p.id === targetId);
+          const result = results[idx];
 
           return (
             <div
@@ -127,19 +105,18 @@ export default function PeekingPhase({
                 <div className="w-full max-w-[220px]">
                   <div className="min-h-[200px]">
                     {" "}
-                    {revealedRoles[idx] ? (
+                    {result ? (
                       <Tilt scale={1.05}>
                         <div className="flex min-h-[200px] flex-col items-center justify-center rounded-lg border bg-gray-50 px-5 py-4 text-center">
                           <img
-                            src={`/animal/${revealedRoles[idx]}.svg`}
+                            src={`/animal/${result.role}.svg`}
                             className="h-20 w-20"
                           />
                           <p className="mt-2 text-sm text-gray-700">
-                            {targetPlayer?.getState("name") ||
-                              targetPlayer?.getProfile().name}
+                            {result.name}
                             님은{" "}
                             <span className="font-semibold text-blue-500">
-                              {animalNameMap[revealedRoles[idx]!]}
+                              {animalNameMap[result.role]}
                             </span>
                           </p>
                         </div>
@@ -154,7 +131,7 @@ export default function PeekingPhase({
               </div>
 
               <Select
-                disabled={revealed[idx]}
+                disabled={Boolean(result)}
                 value={targetId ?? undefined}
                 onValueChange={(v) => {
                   const next = [...targets];
@@ -177,11 +154,18 @@ export default function PeekingPhase({
 
               <Button
                 className="mt-3 w-full rounded-full bg-blue-500 text-white hover:bg-blue-600 disabled:bg-blue-300"
-                disabled={!targetId || revealed[idx]}
+                disabled={!targetPlayer || Boolean(result)}
                 onClick={() => {
-                  const next = [...revealed];
-                  next[idx] = true;
-                  setRevealed(next);
+                  const role = targetPlayer?.getState<AnimalId>("role");
+                  if (!targetPlayer || !role) return;
+                  const next = [...results];
+                  next[idx] = {
+                    name: targetPlayer.getState<string>("name") || targetPlayer.getProfile().name,
+                    role: role === "CHAMELEON"
+                      ? targetPlayer.getState<AnimalId>("camouflagedTo") || role
+                      : role,
+                  };
+                  setResults(next);
                 }}
               >
                 엿보기

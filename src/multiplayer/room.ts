@@ -4,11 +4,21 @@ import type { AttackLog } from "@/game/types/attackLog";
 
 type State = Record<string, unknown>;
 type Player = { id: string; name: string; state: State };
-type Snapshot = { ack: number; hostId: string; players: Player[]; state: State };
+type Snapshot = { ack: number; hostId: string; players: Player[]; state: State; phaseStartedAt: number };
 type Change = { playerId?: string; key: string; value: unknown; append?: boolean };
 type Joined = { type: "joined"; id: string; code: string; token: string };
 type Message = Joined | (Snapshot & { type: "snapshot" }) |
-  { type: "error" | "notice"; message: string };
+  { type: "error"; reason?: "room-missing" | "seat-missing"; message: string } |
+  { type: "notice"; message: string } | { type: "pong" };
+
+const recentRoomKey = "food-chain:recent-room";
+const connectionError = "게임 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.";
+
+class RoomConnectionError extends Error {
+  constructor(message: string, readonly reason?: "room-missing" | "seat-missing") {
+    super(message);
+  }
+}
 
 export type PlayerState = {
   id: string;
@@ -19,7 +29,7 @@ export type PlayerState = {
 
 let identity: Joined | undefined;
 let socket: WebSocket | undefined;
-let snapshot: Snapshot = { ack: 0, hostId: "", players: [], state: {} };
+let snapshot: Snapshot = { ack: 0, hostId: "", players: [], state: {}, phaseStartedAt: 0 };
 let view = snapshot;
 let players: PlayerState[] = [];
 let online = false;
@@ -69,63 +79,105 @@ function queueChange(change: Change) {
   });
 }
 
-function sessionToken(code: string, token?: string) {
+function roomKey(code: string) {
+  return `food-chain:room:${code}`;
+}
+
+export function tabRoomToken(code: string) {
   try {
-    const key = `food-chain:room:${code}`;
-    if (token) sessionStorage.setItem(key, token);
-    return sessionStorage.getItem(key);
+    return sessionStorage.getItem(roomKey(code));
   } catch {
     return null;
   }
 }
 
-export function connectRoom(code?: string, onLost?: (message: string) => void) {
+export function getRecentRoom(code?: string): { code: string; token: string } | null {
+  try {
+    if (code) {
+      const normalized = code.toUpperCase();
+      const token = localStorage.getItem(roomKey(normalized));
+      return token ? { code: normalized, token } : null;
+    }
+    const saved = JSON.parse(localStorage.getItem(recentRoomKey) ?? "null");
+    return typeof saved?.code === "string" && typeof saved.token === "string" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberRoom({ code, token }: Joined) {
+  try {
+    sessionStorage.setItem(roomKey(code), token);
+  } catch {
+    // The current connection can still recover using its in-memory token.
+  }
+  try {
+    localStorage.setItem(roomKey(code), token);
+    localStorage.setItem(recentRoomKey, JSON.stringify({ code, token }));
+  } catch {
+    // Private browsing settings can prevent persistent storage.
+  }
+}
+
+function forgetRoom(code?: string, token?: string | null) {
+  if (!code) return;
+  try {
+    if (tabRoomToken(code) === token) sessionStorage.removeItem(roomKey(code));
+  } catch {
+    // Session storage may be unavailable.
+  }
+  try {
+    if (localStorage.getItem(roomKey(code)) === token) localStorage.removeItem(roomKey(code));
+    const recent = getRecentRoom();
+    if (recent?.code === code && recent.token === token) localStorage.removeItem(recentRoomKey);
+  } catch {
+    // Local storage may be unavailable.
+  }
+}
+
+function roomServerUrl() {
+  const configured = import.meta.env.VITE_ROOM_SERVER_URL?.trim();
+  const url = configured
+    ? new URL(configured)
+    : new URL("/api/multiplayer", window.location.href);
+  if (url.protocol === "https:") url.protocol = "wss:";
+  if (url.protocol === "http:") url.protocol = "ws:";
+  if (url.protocol !== "ws:" && url.protocol !== "wss:") {
+    throw new RoomConnectionError("방 서버 주소는 WebSocket 주소여야 합니다.");
+  }
+  if (window.location.protocol === "https:" && url.protocol !== "wss:") {
+    throw new RoomConnectionError("HTTPS 사이트에서는 wss:// 방 서버 주소를 사용해야 합니다.");
+  }
+  return url;
+}
+
+export async function connectRoom(code?: string, onLost?: (message: string) => void, token?: string) {
   const roomCode = code?.toUpperCase();
-  const resumeToken = identity?.code === roomCode ? identity?.token : undefined;
-  const url = new URL("/multiplayer", window.location.href);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  const resumeToken = token ?? (roomCode ? tabRoomToken(roomCode) : null);
+  const url = roomServerUrl();
 
   return new Promise<string>((resolve, reject) => {
     const connection = new WebSocket(url);
     socket = connection;
     let joined: Joined | undefined;
     let completed = false;
-    let error = "";
-    const timeout = window.setTimeout(() => connection.close(), 8000);
+    let closed = false;
+    let error: RoomConnectionError | undefined;
+    let heartbeat: number | undefined;
+    let replyTimeout: number | undefined;
+    const timeout = window.setTimeout(() => disconnect(), 8000);
 
-    connection.onopen = () => {
-      connection.send(JSON.stringify({
-        type: "join",
-        code: roomCode,
-        token: resumeToken ?? (roomCode ? sessionToken(roomCode) : null),
-      }));
-    };
-    connection.onmessage = ({ data }) => {
-      const message: Message = JSON.parse(data);
-      if (message.type === "error") error = message.message;
-      if (message.type === "notice") toast.error(message.message);
-      if (message.type === "joined") joined = message;
-      if (message.type !== "snapshot" || !joined) return;
-
-      if (!completed) {
-        completed = true;
-        window.clearTimeout(timeout);
-        identity = joined;
-        sessionToken(joined.code, joined.token);
-        online = true;
-        nextSequence = 0;
-      }
-      snapshot = message;
-      for (const seq of pending.keys()) {
-        if (seq <= message.ack) pending.delete(seq);
-      }
-      publish();
-      resolve(joined.code);
-    };
-    connection.onclose = ({ code: closeCode }) => {
+    function disconnect(closeCode?: number) {
+      if (closed) return;
+      closed = true;
       window.clearTimeout(timeout);
-      if (!completed) {
-        reject(new Error(error || "게임 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요."));
+      window.clearInterval(heartbeat);
+      window.clearTimeout(replyTimeout);
+      window.removeEventListener("offline", handleOffline);
+      connection.close();
+      if (!completed || !joined) {
+        if (error?.reason) forgetRoom(roomCode, resumeToken);
+        reject(error ?? new RoomConnectionError(connectionError));
         return;
       }
       online = false;
@@ -136,18 +188,71 @@ export function connectRoom(code?: string, onLost?: (message: string) => void) {
         onLost?.("다른 탭에서 이 방에 연결했습니다.");
         return;
       }
+      const { code, token } = joined;
       const reconnect = async () => {
         try {
-          await connectRoom(joined?.code, onLost);
+          await connectRoom(code, onLost, token);
         } catch (cause) {
-          const message = cause instanceof Error ? cause.message : "";
-          if (message.startsWith("방을 찾을 수 없습니다")) onLost?.(message);
-          else window.setTimeout(reconnect, 2000);
+          if (cause instanceof RoomConnectionError && cause.reason) {
+            onLost?.(cause.message);
+          } else {
+            window.setTimeout(reconnect, 2000);
+          }
         }
       };
       window.setTimeout(reconnect, 1000);
+    }
+
+    function handleOffline() {
+      disconnect();
+    }
+
+    window.addEventListener("offline", handleOffline);
+    connection.onopen = () => {
+      if (!closed) connection.send(JSON.stringify({ type: "join", code: roomCode, token: resumeToken }));
     };
+    connection.onmessage = ({ data }) => {
+      if (closed) return;
+      window.clearTimeout(replyTimeout);
+      replyTimeout = undefined;
+      const message: Message = JSON.parse(data);
+      if (message.type === "error") {
+        error = new RoomConnectionError(message.message, message.reason);
+        disconnect();
+        return;
+      }
+      if (message.type === "notice") toast.error(message.message);
+      if (message.type === "joined") joined = message;
+      if (message.type !== "snapshot" || !joined) return;
+
+      if (identity !== joined) {
+        identity = joined;
+        rememberRoom(joined);
+      }
+      if (!completed) {
+        completed = true;
+        window.clearTimeout(timeout);
+        online = true;
+        nextSequence = 0;
+        heartbeat = window.setInterval(() => {
+          if (replyTimeout !== undefined || connection.readyState !== WebSocket.OPEN) return;
+          replyTimeout = window.setTimeout(() => disconnect(), 12_000);
+          connection.send(JSON.stringify({ type: "ping" }));
+        }, 5000);
+      }
+      snapshot = message;
+      for (const seq of pending.keys()) {
+        if (seq <= message.ack) pending.delete(seq);
+      }
+      publish();
+      resolve(joined.code);
+    };
+    connection.onclose = ({ code: closeCode }) => disconnect(closeCode);
   });
+}
+
+export function usePhaseStartedAt() {
+  return useSyncExternalStore(subscribe, () => view.phaseStartedAt);
 }
 
 export function useRoomOnline() {

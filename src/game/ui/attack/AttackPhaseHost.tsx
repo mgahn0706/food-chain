@@ -1,3 +1,4 @@
+import usePhaseElapsed from "@/game/hooks/usePhaseElapsed";
 import { animalNameMap } from "@/assets/utils/animalNameMap";
 import { Button } from "@/components/ui/button";
 import { BIOMES } from "@/game/config/biome";
@@ -31,14 +32,8 @@ export default function AttackPhaseHost({
   onNextPhase: () => void;
 }) {
   /* ===================== Timer ===================== */
-  const [seconds, setSeconds] = useState(0);
+  const seconds = usePhaseElapsed();
   const [isAnimalRevealed, setIsAnimalRevealed] = useState(true);
-
-  useEffect(() => {
-    setSeconds(0);
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [round]);
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");

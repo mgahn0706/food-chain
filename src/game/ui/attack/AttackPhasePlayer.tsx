@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect } from "react";
+import usePhaseElapsed from "@/game/hooks/usePhaseElapsed";
+import { useMemo, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -27,12 +28,7 @@ export default function AttackPhasePlayer({ round }: { round: number }) {
 
   /* ===================== TIMER ===================== */
 
-  const [seconds, setSeconds] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [round]);
+  const seconds = usePhaseElapsed();
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");

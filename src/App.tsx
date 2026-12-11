@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { connectRoom, useRoomOnline } from "@/multiplayer/room";
+import { connectRoom, getRecentRoom, tabRoomToken, useRoomOnline } from "@/multiplayer/room";
 import GameRouter from "./app/GameRouter";
 import { Toaster } from "sonner";
 
@@ -21,8 +21,10 @@ export default function App() {
   const [error, setError] = useState("");
   const online = useRoomOnline();
   const autoJoinStarted = useRef(false);
+  const enteredCode = roomCodeFromInvite(roomInput.trim()) ?? roomInput.trim();
+  const recentRoom = getRecentRoom(enteredCode) ?? getRecentRoom();
 
-  const connect = async (roomCode?: string) => {
+  const connect = async (roomCode?: string, token?: string) => {
     setConnection("connecting");
     setError("");
     try {
@@ -30,7 +32,7 @@ export default function App() {
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
         setError(message);
         setConnection("idle");
-      });
+      }, token);
       window.history.replaceState(
         null,
         "",
@@ -53,19 +55,18 @@ export default function App() {
     if (!inviteRoom?.startsWith("R") || inviteRoom.length < 2) return;
     autoJoinStarted.current = true;
     queueMicrotask(() => {
-      const code = inviteRoom.slice(1);
+      const code = inviteRoom.slice(1).toUpperCase();
       setRoomInput(code);
-      void connect(code);
+      if (!getRecentRoom(code) || tabRoomToken(code)) void connect(code);
     });
   }, []);
 
   const joinRoom = () => {
-    const code = roomCodeFromInvite(roomInput.trim()) ?? roomInput.trim();
-    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(code)) {
+    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(enteredCode)) {
       setError("올바른 방 코드를 입력하세요.");
       return;
     }
-    void connect(code);
+    void connect(enteredCode, getRecentRoom(enteredCode)?.token);
   };
 
   if (connection === "connected") {
@@ -87,7 +88,7 @@ export default function App() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#0b0b0f] px-5 text-white">
       <main className="flex w-full max-w-sm flex-col items-center gap-6 text-center">
-        <h1 className="text-4xl font-extrabold md:text-5xl">먹이사슬</h1>
+        <h1 className="text-4xl font-extrabold md:text-5xl">추러스 먹이사슬</h1>
         <p className="text-sm leading-6 text-gray-400 md:text-base">
           포식자와 피식자들은 지역을 이동하며 생존하고
           <br />
@@ -102,6 +103,15 @@ export default function App() {
           </div>
         ) : (
           <div className="flex w-full flex-col gap-4">
+            {recentRoom && (
+              <button
+                type="button"
+                onClick={() => void connect(recentRoom.code, recentRoom.token)}
+                className="rounded-full border border-blue-400 px-4 py-3 font-semibold hover:bg-gray-800"
+              >
+                이전 방 이어하기 · {recentRoom.code}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void connect()}

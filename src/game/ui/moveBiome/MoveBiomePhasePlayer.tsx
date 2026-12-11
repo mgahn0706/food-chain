@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import usePhaseElapsed from "@/game/hooks/usePhaseElapsed";
+import React from "react";
 import { myPlayer, usePlayerState } from "@/multiplayer/room";
 import { Cloud, Wheat, Trees, Waves } from "lucide-react";
 
@@ -42,17 +43,7 @@ export default function MoveBiomePhasePlayer({ round }: { round: number }) {
 
   /* ===================== TIMER ===================== */
 
-  const [timer, setTimer] = useState({ round, elapsed: 0 });
-  const seconds = timer.round === round ? timer.elapsed : 0;
-
-  useEffect(() => {
-    let elapsed = 0;
-    const id = window.setInterval(() => {
-      elapsed += 1;
-      setTimer({ round, elapsed });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [round]);
+  const seconds = usePhaseElapsed();
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
