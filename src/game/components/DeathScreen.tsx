@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Skull } from "lucide-react";
 import { myPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 
@@ -16,9 +16,11 @@ import { animalNameMap } from "@/assets/utils/animalNameMap";
 export default function DeathScreen({
   currentPhase,
   round,
+  footer,
 }: {
   currentPhase: string;
   round: number;
+  footer?: ReactNode;
 }) {
   const me = myPlayer();
   const players = usePlayersList();
@@ -110,6 +112,8 @@ export default function DeathScreen({
       <p className="mb-4 text-gray-600">{deathReason.detail}</p>
 
       <p className="text-sm text-gray-400">저승으로 이동하여 관전해주세요.</p>
+
+      {footer && <div className="w-full max-w-md">{footer}</div>}
     </div>
   );
 }

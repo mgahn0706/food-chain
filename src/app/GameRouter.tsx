@@ -17,8 +17,6 @@ import AttackPhasePlayer from "@/game/ui/attack/AttackPhasePlayer";
 import useDeathToast from "@/game/hooks/useDeathToast";
 import RejoinScreen from "@/game/components/RejoinScreen";
 import RoomInvite from "@/game/components/RoomInvite";
-import MovementEndControl from "@/game/components/MovementEndControl";
-import { Button } from "@/components/ui/button";
 
 const BACKGROUND_COLOR = "#F9FAFC";
 
@@ -66,24 +64,20 @@ export default function GameRouter() {
               (isHost ? (
                 <MoveBiomePhaseHost round={round} onNextPhase={moveToNextPhase} />
               ) : (
-                <>
-                  <MoveBiomePhasePlayer round={round} />
-                  {isCaptain && <MovementEndControl onNextPhase={moveToNextPhase} />}
-                </>
+                <MoveBiomePhasePlayer
+                  round={round}
+                  onEndMovement={isCaptain ? moveToNextPhase : undefined}
+                />
               ))}
 
             {phase === "ATTACK" &&
               (isHost ? (
                 <AttackPhaseHost round={round} onNextPhase={moveToNextPhase} />
               ) : (
-                <>
-                  <AttackPhasePlayer round={round} />
-                  {isCaptain && (
-                    <div className="flex justify-center">
-                      <Button onClick={moveToNextPhase}>{round} 라운드 종료</Button>
-                    </div>
-                  )}
-                </>
+                <AttackPhasePlayer
+                  round={round}
+                  onEndRound={isCaptain ? moveToNextPhase : undefined}
+                />
               ))}
 
             {phase === "RESULT" && <ResultPhase onNextPhase={moveToNextPhase} />}

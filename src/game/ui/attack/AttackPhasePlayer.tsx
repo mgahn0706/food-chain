@@ -18,8 +18,15 @@ import { BIOMES } from "@/game/config/biome";
 import PlayerHeader from "@/game/components/PlayerHeader";
 import useExecuteAttack from "@/game/hooks/useExecuteAttack";
 import DeathScreen from "@/game/components/DeathScreen";
+import CaptainControls from "@/game/components/CaptainControls";
 
-export default function AttackPhasePlayer({ round }: { round: number }) {
+export default function AttackPhasePlayer({
+  round,
+  onEndRound,
+}: {
+  round: number;
+  onEndRound?: () => void;
+}) {
   const me = myPlayer();
   const players = usePlayersList();
 
@@ -76,10 +83,16 @@ export default function AttackPhasePlayer({ round }: { round: number }) {
     round,
   });
 
+  const captainControls = onEndRound && (
+    <CaptainControls>
+      <Button variant="outline" onClick={onEndRound}>{round} 라운드 종료</Button>
+    </CaptainControls>
+  );
+
   /* ===================== DEAD VIEW ===================== */
 
   if (myStatus === "DEAD") {
-    return <DeathScreen round={round} currentPhase="공격 단계" />;
+    return <DeathScreen round={round} currentPhase="공격 단계" footer={captainControls} />;
   }
 
   return (
@@ -168,6 +181,8 @@ export default function AttackPhasePlayer({ round }: { round: number }) {
           <Hand className="h-6 w-6" />
           공격
         </Button>
+
+        {captainControls}
       </div>
     </div>
   );

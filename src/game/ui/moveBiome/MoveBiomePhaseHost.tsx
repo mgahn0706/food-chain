@@ -240,7 +240,9 @@ export default function MoveBiomePhaseHost({
         </div>
       </div>
 
-      <MovementEndControl onNextPhase={onNextPhase} />
+      <div className="mt-10">
+        <MovementEndControl onNextPhase={onNextPhase} />
+      </div>
     </div>
   );
 }

@@ -6,17 +6,23 @@ type MovementStatus = {
   missingNames: string[];
 };
 
-export default function MovementEndControl({ onNextPhase }: { onNextPhase: () => void }) {
+export default function MovementEndControl({
+  onNextPhase,
+  variant = "default",
+}: {
+  onNextPhase: () => void;
+  variant?: "default" | "outline";
+}) {
   const [movement] = useMultiplayerState<MovementStatus | null>("movementStatus", null);
 
   return (
-    <div className="mt-10 flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-3">
       {movement && movement.missingNames.length > 0 && (
         <p className="text-center text-sm text-orange-700" role="status">
           장소 선택을 기다리는 중: {movement.missingNames.join(", ")}
         </p>
       )}
-      <Button disabled={!movement?.canAdvance} onClick={onNextPhase}>
+      <Button variant={variant} disabled={!movement?.canAdvance} onClick={onNextPhase}>
         장소 이동 종료
       </Button>
     </div>

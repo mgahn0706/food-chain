@@ -9,6 +9,8 @@ import type { AnimalId } from "@/game/types/animal";
 import { ANIMALS } from "@/game/config/animals";
 import PlayerHeader from "@/game/components/PlayerHeader";
 import DeathScreen from "@/game/components/DeathScreen";
+import CaptainControls from "@/game/components/CaptainControls";
+import MovementEndControl from "@/game/components/MovementEndControl";
 
 /* ===================== utils ===================== */
 
@@ -37,7 +39,13 @@ const BIOME_UI: Record<BiomeId, { icon: React.ElementType }> = {
   RIVER: { icon: Waves },
 };
 
-export default function MoveBiomePhasePlayer({ round }: { round: number }) {
+export default function MoveBiomePhasePlayer({
+  round,
+  onEndMovement,
+}: {
+  round: number;
+  onEndMovement?: () => void;
+}) {
   const me = myPlayer();
   const myStatus = me.getState("status");
 
@@ -56,10 +64,16 @@ export default function MoveBiomePhasePlayer({ round }: { round: number }) {
     []
   );
 
+  const captainControls = onEndMovement && (
+    <CaptainControls>
+      <MovementEndControl onNextPhase={onEndMovement} variant="outline" />
+    </CaptainControls>
+  );
+
   /* ===================== DEAD VIEW ===================== */
 
   if (myStatus === "DEAD") {
-    return <DeathScreen round={round} currentPhase="장소 이동 단계" />;
+    return <DeathScreen round={round} currentPhase="장소 이동 단계" footer={captainControls} />;
   }
 
   /* ===================== ALIVE VIEW ===================== */
@@ -205,7 +219,7 @@ export default function MoveBiomePhasePlayer({ round }: { round: number }) {
           })}
         </div>
 
-        <div className="mt-4 h-4" />
+        {captainControls || <div className="mt-4 h-4" />}
       </div>
     </div>
   );
