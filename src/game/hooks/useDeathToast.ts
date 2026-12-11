@@ -12,52 +12,40 @@ export default function useDeathToast() {
 
   const [attackLogs] = useMultiplayerState<AttackLog[]>("attackLogs", []);
 
-  /**
-   * seen key 전략
-   * - 당사자용 전체 로그: logIndex 기준
-   * - 제3자 사망 요약: round-defenderId 기준
-   */
   const seen = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    attackLogs.forEach((log, index) => {
-      const isAttacker = log.attackerId === me.id;
-      const isDefender = log.defenderId === me.id;
-      const isInvolved = isAttacker || isDefender;
+    if (attackLogs.length === 0) {
+      seen.current.clear();
+      return;
+    }
 
-      /* ===================== 1. 공격/방어 당사자 ===================== */
-      if (isInvolved) {
-        const key = `FULL-${index}`;
+    attackLogs.forEach((log, index) => {
+      if (log.type === "KILL" || log.type === "STARVE") {
+        if (!log.defenderId) return;
+
+        const key = `DEATH-${log.round}-${log.defenderId}`;
         if (seen.current.has(key)) return;
 
-        seen.current.add(key);
+        const deadPlayer = players.find((player) => player.id === log.defenderId);
+        if (!deadPlayer) return;
 
-        toast.message(log.message);
+        const history = deadPlayer.getState<(BiomeId | null)[]>("biomeHistory");
+        const biome = history?.[log.round - 1];
+        const location = biome ? ` ${BIOMES[biome].name}에서` : "";
+        const name = deadPlayer.getState<string>("name") || deadPlayer.getProfile().name;
+
+        seen.current.add(key);
+        toast.error(`${name}님이${location} 사망했습니다.`);
         return;
       }
 
-      /* ===================== 2. 제3자: KILL만 ===================== */
-      if (log.type !== "KILL") return;
-      if (!log.defenderId) return;
-
-      const key = `DEATH-${log.round}-${log.defenderId}`;
+      if (log.attackerId !== me.id && log.defenderId !== me.id) return;
+      const key = `FULL-${index}`;
       if (seen.current.has(key)) return;
 
-      const deadPlayer = players.find((p) => p.id === log.defenderId);
-      if (!deadPlayer) return;
-
-      const biomeHistory =
-        (deadPlayer.getState("biomeHistory") as (BiomeId | null)[]) ?? [];
-      const biomeId = biomeHistory[log.round - 1];
-      if (!biomeId) return;
-
-      const name = deadPlayer.getState("name") || deadPlayer.getProfile().name;
-
-      const biomeName = BIOMES[biomeId].name;
-
       seen.current.add(key);
-
-      toast.error(`${name}님이 ${biomeName}에서 사망했습니다.`);
+      toast.message(log.message);
     });
   }, [attackLogs, players, me.id]);
 }

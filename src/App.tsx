@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { connectRoom, getRecentRoom, tabRoomToken, useRoomOnline } from "@/multiplayer/room";
+import { connectRoom, getRecentRoom, RoomConnectionError, tabRoomToken, useRoomOnline } from "@/multiplayer/room";
 import GameRouter from "./app/GameRouter";
 import { Toaster } from "sonner";
 
 type ConnectionState = "idle" | "connecting" | "connected";
 
-function roomCodeFromInvite(value: string) {
-  try {
-    const url = new URL(value);
-    const room = new URLSearchParams(url.hash.slice(1)).get("r");
-    return room?.startsWith("R") ? room.slice(1) : null;
-  } catch {
-    return null;
+function parseRoomCode(value: string) {
+  const input = value.trim();
+  let rawCode = input;
+  if (input.startsWith("#")) {
+    rawCode = new URLSearchParams(input.slice(1)).get("r") ?? "";
+  } else if (/^https?:\/\//i.test(input)) {
+    try {
+      rawCode = new URLSearchParams(new URL(input).hash.slice(1)).get("r") ?? "";
+    } catch {
+      return "";
+    }
   }
+  return /^R?([a-f0-9]{8})$/i.exec(rawCode)?.[1].toUpperCase() ?? "";
 }
 
 export default function App() {
@@ -21,18 +26,25 @@ export default function App() {
   const [error, setError] = useState("");
   const online = useRoomOnline();
   const autoJoinStarted = useRef(false);
-  const enteredCode = roomCodeFromInvite(roomInput.trim()) ?? roomInput.trim();
+  const enteredCode = parseRoomCode(roomInput);
   const recentRoom = getRecentRoom(enteredCode) ?? getRecentRoom();
 
   const connect = async (roomCode?: string, token?: string) => {
     setConnection("connecting");
     setError("");
+    const onLost = (message: string) => {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setError(message);
+      setConnection("idle");
+    };
+
     try {
-      const code = await connectRoom(roomCode, (message) => {
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        setError(message);
-        setConnection("idle");
-      }, token);
+      const code = await connectRoom(roomCode, onLost, token).catch((cause) => {
+        if (cause instanceof RoomConnectionError && cause.reason === "seat-missing") {
+          return connectRoom(roomCode, onLost, null);
+        }
+        throw cause;
+      });
       window.history.replaceState(
         null,
         "",
@@ -51,18 +63,17 @@ export default function App() {
 
   useEffect(() => {
     if (autoJoinStarted.current) return;
-    const inviteRoom = new URLSearchParams(window.location.hash.slice(1)).get("r");
-    if (!inviteRoom?.startsWith("R") || inviteRoom.length < 2) return;
+    const code = parseRoomCode(window.location.hash);
+    if (!code) return;
     autoJoinStarted.current = true;
     queueMicrotask(() => {
-      const code = inviteRoom.slice(1).toUpperCase();
       setRoomInput(code);
       if (!getRecentRoom(code) || tabRoomToken(code)) void connect(code);
     });
   }, []);
 
   const joinRoom = () => {
-    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(enteredCode)) {
+    if (!enteredCode) {
       setError("올바른 방 코드를 입력하세요.");
       return;
     }

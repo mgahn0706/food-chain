@@ -72,9 +72,9 @@ export default function PlayerHeader() {
     const biomeHistory =
       (player.getState("biomeHistory") as (BiomeId | null)[]) ?? [];
     const biomeId = biomeHistory[log.round - 1];
-    if (!biomeId) return null;
+    const location = biomeId ? ` ${BIOMES[biomeId].name}에서` : "";
 
-    return `${log.round}라운드에 ${name}님이 ${BIOMES[biomeId].name}에서 사망했습니다.`;
+    return `${log.round}라운드에 ${name}님이${location} 사망했습니다.`;
   };
 
   return (

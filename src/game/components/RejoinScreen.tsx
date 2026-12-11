@@ -40,7 +40,8 @@ export default function RejoinScreen() {
           </select>
           {available.length === 0 && (
             <p role="status" className="text-sm text-gray-600">
-              모든 플레이어가 접속 중입니다. 방금 연결이 끊겼다면 잠시 기다려 주세요.
+              지금은 모든 닉네임이 사용 중입니다. 기존 탭이 열려 있다면 닫아 주세요.
+              연결이 끊긴 직후에는 닉네임이 활성화되기까지 잠시 걸릴 수 있습니다.
             </p>
           )}
           <button

@@ -14,7 +14,7 @@ type Message = Joined | (Snapshot & { type: "snapshot" }) |
 const recentRoomKey = "food-chain:recent-room";
 const connectionError = "게임 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.";
 
-class RoomConnectionError extends Error {
+export class RoomConnectionError extends Error {
   constructor(message: string, readonly reason?: "room-missing" | "seat-missing") {
     super(message);
   }
@@ -151,9 +151,9 @@ function roomServerUrl() {
   return url;
 }
 
-export async function connectRoom(code?: string, onLost?: (message: string) => void, token?: string) {
+export async function connectRoom(code?: string, onLost?: (message: string) => void, token?: string | null) {
   const roomCode = code?.toUpperCase();
-  const resumeToken = token ?? (roomCode ? tabRoomToken(roomCode) : null);
+  const resumeToken = token === undefined && roomCode ? tabRoomToken(roomCode) : token;
   const url = roomServerUrl();
 
   return new Promise<string>((resolve, reject) => {

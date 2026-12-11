@@ -15,6 +15,7 @@ import AttackPhaseHost from "@/game/ui/attack/AttackPhaseHost";
 import AttackPhasePlayer from "@/game/ui/attack/AttackPhasePlayer";
 import useDeathToast from "@/game/hooks/useDeathToast";
 import RejoinScreen from "@/game/components/RejoinScreen";
+import RoomInvite from "@/game/components/RoomInvite";
 
 const BACKGROUND_COLOR = "#F9FAFC";
 
@@ -32,6 +33,7 @@ export default function GameRouter() {
       style={{ backgroundColor: BACKGROUND_COLOR }}
     >
       <div className="w-full max-w-[1000px] px-4 py-[52px] sm:px-8 lg:px-12">
+        {isHost && <aside className="mb-4"><RoomInvite /></aside>}
         {phase !== "SETTING" && !isHost && !myRole ? (
           <RejoinScreen />
         ) : (
