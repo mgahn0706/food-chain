@@ -2,7 +2,6 @@ import usePhaseElapsed from "@/game/hooks/usePhaseElapsed";
 import { animalNameMap } from "@/assets/utils/animalNameMap";
 import { Button } from "@/components/ui/button";
 import { BIOMES } from "@/game/config/biome";
-import useCheckHasEaten from "@/game/hooks/useCheckHasEaten";
 import { useSyncHostId } from "@/game/hooks/useSyncHost";
 import AttackLogSidebar from "@/game/components/AttackLogSidebar";
 
@@ -41,7 +40,6 @@ export default function AttackPhaseHost({
   /* ===================== Multiplayer ===================== */
   const hostId = useSyncHostId();
   const playersAll = usePlayersList();
-  const { checkHasEaten } = useCheckHasEaten({ round });
 
   const players = useMemo(
     () => playersAll.filter((p) => p.id !== hostId),
@@ -221,10 +219,7 @@ export default function AttackPhaseHost({
       <div className="mt-10 flex justify-center">
         <Button
           className="bg-blue-500 text-white hover:bg-blue-600"
-          onClick={() => {
-            checkHasEaten();
-            onNextPhase();
-          }}
+          onClick={onNextPhase}
         >
           {round} 라운드 종료
         </Button>

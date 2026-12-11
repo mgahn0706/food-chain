@@ -1,9 +1,8 @@
 import usePhaseElapsed from "@/game/hooks/usePhaseElapsed";
 import { animalNameMap } from "@/assets/utils/animalNameMap";
-import { Button } from "@/components/ui/button";
+import MovementEndControl from "@/game/components/MovementEndControl";
 import { BIOMES } from "@/game/config/biome";
 import { useSyncHostId } from "@/game/hooks/useSyncHost";
-import type { SavedPlayer } from "@/game/rejoin";
 import type { AnimalId } from "@/game/types/animal";
 import type { BiomeId } from "@/game/types/biome";
 import { Eye, EyeOff, Skull } from "lucide-react";
@@ -35,7 +34,6 @@ export default function MoveBiomePhaseHost({
 
   const hostId = useSyncHostId();
   const playersAll = usePlayersList();
-  const [savedPlayers] = useMultiplayerState<SavedPlayer[]>("savedPlayers", []);
 
   const players = useMemo(
     () =>
@@ -97,20 +95,6 @@ export default function MoveBiomePhaseHost({
       };
     }, initial);
   }, [players, roundIndex]);
-
-  const disconnectedWithoutBiome = savedPlayers.filter((saved) => {
-    if (playersAll.some((player) => player.id === saved.currentId)) return false;
-    if (saved.state.status === "DEAD") return false;
-    const history = saved.state.biomeHistory as (BiomeId | null)[] | null;
-    return !history?.[roundIndex];
-  });
-  const missingNames = [
-    ...grouped.NONE.map(
-      (player) => player.getState("name") || player.getProfile().name
-    ),
-    ...disconnectedWithoutBiome.map((saved) => `${saved.name} (연결 끊김)`),
-  ];
-  const canAdvance = savedPlayers.length > 0 && missingNames.length === 0;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
@@ -187,7 +171,7 @@ export default function MoveBiomePhaseHost({
           <p className="mb-3 text-sm font-medium text-gray-600">
             선택 안 됨{" "}
             <span className="font-semibold text-blue-500">
-              {missingNames.length}
+              {grouped.NONE.length}
             </span>
           </p>
 
@@ -214,14 +198,7 @@ export default function MoveBiomePhaseHost({
                 </div>
               );
             })}
-            {disconnectedWithoutBiome.map((saved) => (
-              <span
-                key={saved.originalId}
-                className="rounded-full bg-orange-50 px-3 py-1 text-sm text-orange-800 shadow-sm"
-              >
-                {saved.name} · 연결 끊김
-              </span>
-            ))}
+
           </div>
         </div>
 
@@ -263,28 +240,7 @@ export default function MoveBiomePhaseHost({
         </div>
       </div>
 
-      {/* ================= Footer ================= */}
-      <div className="mt-10 flex flex-col items-center gap-3">
-        {missingNames.length > 0 && (
-          <p className="text-center text-sm text-orange-700" role="status">
-            장소 선택을 기다리는 중: {missingNames.join(", ")}
-          </p>
-        )}
-        {savedPlayers.length === 0 && (
-          <p className="text-center text-sm text-gray-500" role="status">
-            참가자 정보를 불러오는 중…
-          </p>
-        )}
-        <Button
-          disabled={!canAdvance}
-          className="bg-blue-500 text-white hover:bg-blue-600"
-          onClick={() => {
-            if (canAdvance) onNextPhase();
-          }}
-        >
-          장소 이동 종료
-        </Button>
-      </div>
+      <MovementEndControl onNextPhase={onNextPhase} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMultiplayerState } from "@/multiplayer/room";
+import { advanceRoundPhase, useMultiplayerState } from "@/multiplayer/room";
 
 type GamePhase =
   | "SETTING"
@@ -25,11 +25,8 @@ export default function useGamePhase() {
         setRound(1);
         break;
       case "MOVE_BIOME":
-        setPhase("ATTACK");
-        break;
       case "ATTACK":
-        setRound(round + 1);
-        round === 4 ? setPhase("RESULT") : setPhase("MOVE_BIOME");
+        advanceRoundPhase(phase, round);
         break;
       case "RESULT":
         setPhase("SETTING");

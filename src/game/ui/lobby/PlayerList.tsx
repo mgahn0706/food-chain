@@ -1,9 +1,11 @@
-import { usePlayersList } from "@/multiplayer/room";
+import { useIsHost, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 import PlayerRow from "./PlayerRow";
 import { useSyncHostId } from "@/game/hooks/useSyncHost";
 
 export default function PlayerList() {
   const players = usePlayersList();
+  const isHost = useIsHost();
+  const [captainId, setCaptainId] = useMultiplayerState<string | null>("captainId", null);
 
   const hostId = useSyncHostId();
   const gamePlayers = players.filter((player) => player.id !== hostId);
@@ -22,7 +24,12 @@ export default function PlayerList() {
       ) : (
         <div className="grid grid-cols-2 gap-3">
           {[...gamePlayers].reverse().map((player) => (
-            <PlayerRow key={player.id} player={player} />
+            <PlayerRow
+              key={player.id}
+              player={player}
+              isCaptain={player.id === captainId}
+              onToggleCaptain={isHost ? () => setCaptainId(player.id === captainId ? null : player.id) : undefined}
+            />
           ))}
         </div>
       )}

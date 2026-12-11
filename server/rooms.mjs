@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
 import { memoryRoomStore, updateRoom } from "./room-store.mjs";
+import { MAX_STARVING_ROUNDS } from "../src/game/config/starvation.mjs";
 
 const presenceDuration = 30_000;
 const playerKeys = new Set([
@@ -11,6 +12,58 @@ const roomKeys = new Set(["phase", "round", "animalConfig", "savedPlayers", "att
 
 function isPresent(player, now) {
   return player.connectionId && player.expiresAt > now;
+}
+
+function getMovementStatus(room, players, now) {
+  const assigned = new Map(players.filter((player) => player.state.role).map((player) => [player.id, player]));
+  const missingNames = [];
+  for (const saved of room.state.savedPlayers ?? []) {
+    const player = assigned.get(saved.currentId);
+    if (!player) {
+      if (saved.state.status !== "DEAD") missingNames.push(`${saved.name} (연결 끊김)`);
+      continue;
+    }
+    if (player.state.status !== "DEAD" && !player.state.biomeHistory?.[room.state.round - 1]) {
+      const name = player.state.name || player.name;
+      missingNames.push(isPresent(player, now) ? name : `${name} (연결 끊김)`);
+    }
+  }
+  return {
+    missingNames,
+    canAdvance: Boolean(room.state.savedPlayers?.length) && missingNames.length === 0,
+  };
+}
+
+function advanceRoundPhase(room, player, message, now) {
+  const { phase, round } = room.state;
+  if (message.phase !== phase || message.round !== round) return false;
+  if (room.hostId !== player.id && room.state.captainId !== player.id) return "advance-forbidden";
+
+  const players = Object.values(room.players);
+  if (phase === "MOVE_BIOME") {
+    if (!getMovementStatus(room, players, now).canAdvance) return "movement-incomplete";
+    room.state.phase = "ATTACK";
+  } else if (phase === "ATTACK") {
+    for (const entry of players) {
+      const { state } = entry;
+      if (state.status !== "ALIVE" || !Object.hasOwn(MAX_STARVING_ROUNDS, state.role)) continue;
+      const missedMeals = (state.hasEaten ?? []).slice(0, round).filter((eaten) => !eaten).length;
+      if (missedMeals <= MAX_STARVING_ROUNDS[state.role]) continue;
+      state.status = "DEAD";
+      (room.state.attackLogs ??= []).push({
+        round,
+        type: "STARVE",
+        defenderId: entry.id,
+        message: `${state.name || entry.name}님이 굶어 죽었습니다.`,
+      });
+    }
+    room.state.round = round + 1;
+    room.state.phase = round === 4 ? "RESULT" : "MOVE_BIOME";
+  } else {
+    return false;
+  }
+  room.phaseStartedAt = now;
+  return true;
 }
 
 function applyUpdate(room, player, message) {
@@ -26,7 +79,13 @@ function applyUpdate(room, player, message) {
     if (playerId === undefined) {
       if (key === "attackLogs" && change.append && (isHost || canAttack)) {
         (room.state.attackLogs ??= []).push(value);
+      } else if (key === "captainId" && isHost && (room.state.phase ?? "SETTING") === "SETTING") {
+        if (value === null || players.some((entry) =>
+          entry.id === value && entry.id !== room.hostId && isPresent(entry, Date.now())
+        )) room.state.captainId = value;
       } else if (isHost && roomKeys.has(key)) {
+        if (key === "phase" && room.state.phase === "MOVE_BIOME" && value === "ATTACK" &&
+            !getMovementStatus(room, players, Date.now()).canAdvance) continue;
         if ((key === "phase" || key === "round") && room.state[key] !== value) {
           room.phaseStartedAt = Date.now();
         }
@@ -45,6 +104,7 @@ function applyUpdate(room, player, message) {
     }
     const ownState = playerId === player.id && playerKeys.has(key);
     if (!isHost && !ownState && !(canAttack && attackKeys.has(key))) continue;
+    if (!isHost && key === "biomeHistory" && room.state.phase !== "MOVE_BIOME") continue;
     if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(key) || Object.hasOwn(Object.prototype, key)) continue;
     const target = players.find((entry) => entry.id === playerId);
     if (target) target.state[key] = value;
@@ -66,7 +126,10 @@ export function attachRooms(server, allowedOrigins = [], store = memoryRoomStore
     const clients = subscriptions.get(code);
     if (!clients) return;
     const now = Date.now();
-    const players = Object.values(room.players)
+    const roomPlayers = Object.values(room.players);
+    const movementPhase = room.state.phase === "MOVE_BIOME";
+    const movementStatus = movementPhase ? getMovementStatus(room, roomPlayers, now) : undefined;
+    const players = roomPlayers
       .filter((player) => isPresent(player, now))
       .map(({ id, name, state }) => ({ id, name, state }));
     for (const client of clients) {
@@ -81,12 +144,20 @@ export function attachRooms(server, allowedOrigins = [], store = memoryRoomStore
         client.playerId = player.id;
         send(client.socket, { type: "joined", code, id: player.id, token: client.token });
       }
+      const isHost = player.id === room.hostId;
+      const canManage = isHost || player.id === room.state.captainId;
+      const visiblePlayers = movementPhase && !isHost
+        ? players.map((entry) => {
+          if (entry.id === player.id || !Array.isArray(entry.state.biomeHistory)) return entry;
+          return { ...entry, state: { ...entry.state, biomeHistory: entry.state.biomeHistory.slice(0, room.state.round - 1) } };
+        })
+        : players;
       const snapshot = JSON.stringify({
         type: "snapshot",
         ack: player.ack,
         hostId: room.hostId,
-        players,
-        state: room.state,
+        players: visiblePlayers,
+        state: canManage ? { ...room.state, movementStatus } : room.state,
         phaseStartedAt: room.phaseStartedAt,
       });
       if (snapshot !== client.snapshot && client.socket.readyState === WebSocket.OPEN) {
@@ -233,6 +304,7 @@ export function attachRooms(server, allowedOrigins = [], store = memoryRoomStore
           return true;
         }
         if (message.type === "update") return applyUpdate(room, player, message);
+        if (message.type === "advance") return advanceRoundPhase(room, player, message, now);
         if (message.type === "rejoin") {
           const saved = (Array.isArray(room.state.savedPlayers) ? room.state.savedPlayers : [])
             .find((entry) => entry?.originalId === message.originalId);
@@ -257,6 +329,12 @@ export function attachRooms(server, allowedOrigins = [], store = memoryRoomStore
       if (updated.result === "superseded") {
         socket.close(4001);
         return;
+      }
+      if (updated.result === "movement-incomplete") {
+        send(socket, { type: "notice", message: "아직 장소를 선택하지 않은 플레이어가 있습니다." });
+      }
+      if (updated.result === "advance-forbidden") {
+        send(socket, { type: "notice", message: "진행자와 방장만 이 단계를 종료할 수 있습니다." });
       }
       if (updated.result === "seat-unavailable") {
         send(socket, { type: "notice", message: "해당 플레이어로 다시 참가할 수 없습니다." });

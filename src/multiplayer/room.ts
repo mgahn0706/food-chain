@@ -301,6 +301,12 @@ export function appendAttackLog(value: AttackLog) {
   queueChange({ key: "attackLogs", value, append: true });
 }
 
+export function advanceRoundPhase(phase: "MOVE_BIOME" | "ATTACK", round: number) {
+  if (socket?.readyState === WebSocket.OPEN && online) {
+    socket.send(JSON.stringify({ type: "advance", phase, round }));
+  }
+}
+
 export function rejoinPlayer(originalId: string) {
   if (socket?.readyState === WebSocket.OPEN && online) {
     socket.send(JSON.stringify({ type: "rejoin", originalId }));
