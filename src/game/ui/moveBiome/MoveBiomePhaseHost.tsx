@@ -6,7 +6,7 @@ import type { SavedPlayer } from "@/game/rejoin";
 import type { AnimalId } from "@/game/types/animal";
 import type { BiomeId } from "@/game/types/biome";
 import { Eye, EyeOff, Skull } from "lucide-react";
-import { usePlayersList, useMultiplayerState } from "playroomkit";
+import { usePlayersList, useMultiplayerState } from "@/multiplayer/room";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -38,7 +38,7 @@ export default function MoveBiomePhaseHost({
   const ss = String(seconds % 60).padStart(2, "0");
 
   const hostId = useSyncHostId();
-  const playersAll = usePlayersList(true);
+  const playersAll = usePlayersList();
   const [savedPlayers] = useMultiplayerState<SavedPlayer[]>("savedPlayers", []);
 
   const players = useMemo(

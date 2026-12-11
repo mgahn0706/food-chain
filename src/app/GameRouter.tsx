@@ -7,18 +7,14 @@ import RoleRevealPhase from "@/game/ui/roleReveal/RoleRevealPhase";
 import {
   myPlayer,
   useIsHost,
-  useMultiplayerState,
-  usePlayersList,
   usePlayerState,
-} from "playroomkit";
-import { useEffect } from "react";
+} from "@/multiplayer/room";
 import MoveBiomePhaseHost from "@/game/ui/moveBiome/MoveBiomePhaseHost";
 import MoveBiomePhasePlayer from "@/game/ui/moveBiome/MoveBiomePhasePlayer";
 import AttackPhaseHost from "@/game/ui/attack/AttackPhaseHost";
 import AttackPhasePlayer from "@/game/ui/attack/AttackPhasePlayer";
 import useDeathToast from "@/game/hooks/useDeathToast";
 import RejoinScreen from "@/game/components/RejoinScreen";
-import { savePlayer, type SavedPlayer } from "@/game/rejoin";
 
 const BACKGROUND_COLOR = "#F9FAFC";
 
@@ -27,24 +23,6 @@ export default function GameRouter() {
   const isHost = useIsHost();
   const me = myPlayer();
   const [myRole] = usePlayerState<string | null>(me, "role", null);
-  const players = usePlayersList(true);
-  const [savedPlayers, setSavedPlayers] = useMultiplayerState<SavedPlayer[]>(
-    "savedPlayers",
-    []
-  );
-
-  useEffect(() => {
-    if (!isHost || phase === "SETTING" || savedPlayers.length === 0) return;
-
-    const updated = savedPlayers.map((saved) => {
-      const player = players.find((p) => p.id === saved.currentId);
-      return player?.getState("role") ? savePlayer(player, saved) : saved;
-    });
-    if (JSON.stringify(updated) !== JSON.stringify(savedPlayers)) {
-      setSavedPlayers(updated, true);
-    }
-  }, [isHost, phase, players, savedPlayers, setSavedPlayers]);
-
   usePreventUnload();
   useDeathToast();
 

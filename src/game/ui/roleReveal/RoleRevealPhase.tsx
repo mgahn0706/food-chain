@@ -1,7 +1,7 @@
 import { animalNameMap } from "@/assets/utils/animalNameMap";
 import type { AnimalId } from "@/game/types/animal";
 import { Smartphone, ArrowRight } from "lucide-react";
-import { myPlayer, useIsHost, usePlayersList } from "playroomkit";
+import { myPlayer, useIsHost, usePlayersList } from "@/multiplayer/room";
 import Tilt from "react-parallax-tilt";
 
 // shadcn
@@ -22,7 +22,7 @@ export default function RoleRevealPhase({
 }) {
   const isHost = useIsHost();
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
 
   const role = me.getState("role") as AnimalId | null;
 
@@ -84,7 +84,7 @@ export default function RoleRevealPhase({
               <div className="flex flex-wrap gap-2 justify-center">
                 {uncheckedPlayers.map((p) => {
                   const name =
-                    p.getState("name") || p.getProfile().name || "Player";
+                    p.getState<string>("name") || p.getProfile().name || "Player";
 
                   return (
                     <div

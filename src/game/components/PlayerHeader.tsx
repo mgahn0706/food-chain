@@ -1,4 +1,4 @@
-import { myPlayer, useMultiplayerState, usePlayersList } from "playroomkit";
+import { myPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 import { useState } from "react";
 import type { AnimalId } from "../types/animal";
 import type { AttackLog } from "../types/attackLog";
@@ -47,7 +47,7 @@ function Parallelogram({ active }: { active: boolean }) {
 
 export default function PlayerHeader() {
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
 
   const myRole = me.getState("role") as AnimalId | null;
   const hasEaten = (me.getState("hasEaten") as boolean[]) ?? [];

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { insertCoin } from "playroomkit";
+import { connectRoom, useRoomOnline } from "@/multiplayer/room";
 import GameRouter from "./app/GameRouter";
 import { Toaster } from "sonner";
 
@@ -19,22 +19,23 @@ export default function App() {
   const [connection, setConnection] = useState<ConnectionState>("idle");
   const [roomInput, setRoomInput] = useState("");
   const [error, setError] = useState("");
+  const online = useRoomOnline();
   const autoJoinStarted = useRef(false);
 
   const connect = async (roomCode?: string) => {
     setConnection("connecting");
     setError("");
     try {
+      const code = await connectRoom(roomCode, (message) => {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        setError(message);
+        setConnection("idle");
+      });
       window.history.replaceState(
         null,
         "",
-        `${window.location.pathname}${window.location.search}${roomCode ? `#r=R${roomCode}` : ""}`
+        `${window.location.pathname}${window.location.search}#r=R${code}`
       );
-      await insertCoin({
-        gameId: import.meta.env.VITE_PLAYROOM_GAME_ID,
-        skipLobby: true,
-        ...(roomCode ? { roomCode } : {}),
-      });
       setConnection("connected");
     } catch (cause) {
       setError(
@@ -51,7 +52,11 @@ export default function App() {
     const inviteRoom = new URLSearchParams(window.location.hash.slice(1)).get("r");
     if (!inviteRoom?.startsWith("R") || inviteRoom.length < 2) return;
     autoJoinStarted.current = true;
-    queueMicrotask(() => void connect(inviteRoom.slice(1)));
+    queueMicrotask(() => {
+      const code = inviteRoom.slice(1);
+      setRoomInput(code);
+      void connect(code);
+    });
   }, []);
 
   const joinRoom = () => {
@@ -66,7 +71,14 @@ export default function App() {
   if (connection === "connected") {
     return (
       <>
-        <GameRouter />
+        <div inert={!online}>
+          <GameRouter />
+        </div>
+        {!online && (
+          <div role="status" className="fixed inset-x-0 top-0 z-50 bg-gray-900 p-3 text-center text-white">
+            방에 다시 연결하는 중…
+          </div>
+        )}
         <Toaster />
       </>
     );

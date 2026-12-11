@@ -1,8 +1,8 @@
 // hooks/usePlayerStatus.ts
-import { usePlayersList } from "playroomkit";
+import { usePlayersList } from "@/multiplayer/room";
 
 export function usePlayerStatus() {
-  const players = usePlayersList(true);
+  const players = usePlayersList();
 
   const getPlayerById = (id: string) =>
     players.find((p) => p.id === id) ?? null;

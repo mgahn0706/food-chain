@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { myPlayer, usePlayerState } from "playroomkit";
+import { myPlayer, usePlayerState } from "@/multiplayer/room";
 import { Cloud, Wheat, Trees, Waves } from "lucide-react";
 
 import type { BiomeId } from "@/game/types/biome";
@@ -42,16 +42,28 @@ export default function MoveBiomePhasePlayer({ round }: { round: number }) {
 
   /* ===================== TIMER ===================== */
 
-  const [seconds, setSeconds] = useState(0);
+  const [timer, setTimer] = useState({ round, elapsed: 0 });
+  const seconds = timer.round === round ? timer.elapsed : 0;
 
   useEffect(() => {
-    setSeconds(0);
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    let elapsed = 0;
+    const id = window.setInterval(() => {
+      elapsed += 1;
+      setTimer({ round, elapsed });
+    }, 1000);
     return () => window.clearInterval(id);
   }, [round]);
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
+
+  /* ===================== player state ===================== */
+
+  const [biomeHistory, setBiomeHistory] = usePlayerState<(BiomeId | null)[]>(
+    me,
+    "biomeHistory",
+    []
+  );
 
   /* ===================== DEAD VIEW ===================== */
 
@@ -62,14 +74,6 @@ export default function MoveBiomePhasePlayer({ round }: { round: number }) {
   /* ===================== ALIVE VIEW ===================== */
 
   const myRole = me.getState("role") as AnimalId | null;
-
-  /* ===================== player state ===================== */
-
-  const [biomeHistory, setBiomeHistory] = usePlayerState<(BiomeId | null)[]>(
-    me,
-    "biomeHistory",
-    []
-  );
 
   const roundIndex = round - 1;
   const selectedBiome = biomeHistory[roundIndex] ?? null;

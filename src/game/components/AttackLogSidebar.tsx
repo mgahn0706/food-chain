@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useMultiplayerState, usePlayersList } from "playroomkit";
+import { useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 import { Skull, Swords, ShieldCheck } from "lucide-react";
 
 import type { AttackLog } from "@/game/types/attackLog";
@@ -116,7 +116,7 @@ export default function AttackLogSidebar({
 }: {
   side?: "left" | "right";
 }) {
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const [attackLogs] = useMultiplayerState<AttackLog[]>("attackLogs", []);
 
   const logs = useMemo(() => {
@@ -141,7 +141,7 @@ export default function AttackLogSidebar({
         attacker: attacker
           ? {
               name:
-                attacker.getState("name") ||
+                attacker.getState<string>("name") ||
                 attacker.getProfile().name ||
                 "알 수 없음",
               role: attacker.getState("role") as AnimalId | null,
@@ -149,7 +149,7 @@ export default function AttackLogSidebar({
           : null,
         defender: {
           name:
-            defender.getState("name") ||
+            defender.getState<string>("name") ||
             defender.getProfile().name ||
             "알 수 없음",
           role: defender.getState("role") as AnimalId | null,

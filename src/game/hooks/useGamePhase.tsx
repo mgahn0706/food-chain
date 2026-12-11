@@ -1,4 +1,4 @@
-import { useMultiplayerState } from "playroomkit";
+import { useMultiplayerState } from "@/multiplayer/room";
 
 type GamePhase =
   | "SETTING"

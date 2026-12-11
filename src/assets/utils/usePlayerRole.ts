@@ -1,8 +1,8 @@
 import type { AnimalId } from "@/game/types/animal";
-import { myPlayer, usePlayersList } from "playroomkit";
+import { myPlayer, usePlayersList } from "@/multiplayer/room";
 
 const usePlayerRole = () => {
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const hostId = myPlayer().id;
 
   const randomizePlayerRole = (availableRoles: AnimalId[]) => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { myPlayer, useMultiplayerState, usePlayersList } from "playroomkit";
+import { myPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 import { toast } from "sonner";
 
 import type { AttackLog } from "@/game/types/attackLog";
@@ -8,7 +8,7 @@ import { BIOMES } from "@/game/config/biome";
 
 export default function useDeathToast() {
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
 
   const [attackLogs] = useMultiplayerState<AttackLog[]>("attackLogs", []);
 

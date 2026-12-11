@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Skull } from "lucide-react";
-import { myPlayer, useMultiplayerState, usePlayersList } from "playroomkit";
+import { myPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 
 import PlayerHeader from "./PlayerHeader";
 
@@ -21,7 +21,7 @@ export default function DeathScreen({
   round: number;
 }) {
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const [attackLogs] = useMultiplayerState<AttackLog[]>("attackLogs", []);
 
   /**

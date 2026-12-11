@@ -1,5 +1,5 @@
 import { Trophy } from "lucide-react";
-import { myPlayer, useMultiplayerState, usePlayersList } from "playroomkit";
+import { myPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 
 import { useSyncHostId } from "@/game/hooks/useSyncHost";
 
@@ -47,7 +47,7 @@ export default function ResultPhase({
   onNextPhase: () => void;
 }) {
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const hostId = useSyncHostId();
 
   const isHost = me.id === hostId;

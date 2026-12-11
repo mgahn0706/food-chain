@@ -1,13 +1,7 @@
-import { usePlayerState, type PlayerState } from "playroomkit";
+import { usePlayerState, type PlayerState } from "@/multiplayer/room";
 import { Badge } from "@/components/ui/badge";
 
-export default function PlayerRow({
-  player,
-  isHost,
-}: {
-  player: PlayerState;
-  isHost: boolean;
-}) {
+export default function PlayerRow({ player }: { player: PlayerState }) {
   const [name] = usePlayerState<string>(player, "name", "");
   const [ready] = usePlayerState<boolean>(player, "ready", false);
 
@@ -21,9 +15,7 @@ export default function PlayerRow({
       7) +
     1;
 
-  const iconSrc = isHost
-    ? "/user/host-icon.png"
-    : `/user/user-icon-${userIconIndex}.png`;
+  const iconSrc = `/user/user-icon-${userIconIndex}.png`;
 
   return (
     <div
@@ -44,23 +36,12 @@ export default function PlayerRow({
         </div>
       </div>
 
-      {/* 우측: 역할 + 상태 */}
-      <div className="flex items-center gap-2 justify-end sm:justify-start">
-        {isHost && (
-          <span className="text-xs font-medium text-yellow-600">붕대맨</span>
-        )}
-        {!isHost && (
-          <Badge
-            variant={ready ? "default" : "secondary"}
-            className={`
-            text-xs
-            ${ready ? "bg-blue-500 text-white" : "text-gray-500"}
-          `}
-          >
-            {ready ? "준비" : "준비 안 함"}
-          </Badge>
-        )}
-      </div>
+      <Badge
+        variant={ready ? "default" : "secondary"}
+        className={`self-end text-xs sm:self-auto ${ready ? "bg-blue-500 text-white" : "text-gray-500"}`}
+      >
+        {ready ? "준비" : "준비 안 함"}
+      </Badge>
     </div>
   );
 }

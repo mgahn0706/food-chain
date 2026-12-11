@@ -1,4 +1,4 @@
-import { useIsHost, usePlayersList, useMultiplayerState } from "playroomkit";
+import { useIsHost, usePlayersList, useMultiplayerState } from "@/multiplayer/room";
 
 import type { AnimalId } from "../../types/animal";
 import {
@@ -17,7 +17,7 @@ export default function SettingPhase({
   onNextPhase: () => void;
 }) {
   const isHost = useIsHost();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const hostId = useSyncHostId();
 
   const [animalConfig, setAnimalConfig] = useMultiplayerState<AnimalId[]>(

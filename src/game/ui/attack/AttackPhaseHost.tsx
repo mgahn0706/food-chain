@@ -9,7 +9,7 @@ import type { AnimalId } from "@/game/types/animal";
 import type { BiomeId } from "@/game/types/biome";
 
 import { Eye, EyeOff, Skull } from "lucide-react";
-import { usePlayersList, useMultiplayerState } from "playroomkit";
+import { usePlayersList, useMultiplayerState } from "@/multiplayer/room";
 import { useEffect, useMemo, useState } from "react";
 
 import { toast } from "sonner";
@@ -45,7 +45,7 @@ export default function AttackPhaseHost({
 
   /* ===================== Multiplayer ===================== */
   const hostId = useSyncHostId();
-  const playersAll = usePlayersList(true);
+  const playersAll = usePlayersList();
   const { checkHasEaten } = useCheckHasEaten({ round });
 
   const players = useMemo(

@@ -1,16 +1,15 @@
-import { myPlayer, useMultiplayerState, usePlayersList } from "playroomkit";
+import { myPlayer, rejoinPlayer, useMultiplayerState, usePlayersList } from "@/multiplayer/room";
 import { useState } from "react";
-import { restorePlayer, type SavedPlayer } from "@/game/rejoin";
+import { type SavedPlayer } from "@/game/rejoin";
 
 export default function RejoinScreen() {
   const me = myPlayer();
-  const players = usePlayersList(true);
-  const [savedPlayers, setSavedPlayers] = useMultiplayerState<SavedPlayer[]>(
+  const players = usePlayersList();
+  const [savedPlayers] = useMultiplayerState<SavedPlayer[]>(
     "savedPlayers",
     []
   );
   const [selectedId, setSelectedId] = useState("");
-  const [joining, setJoining] = useState(false);
 
   const connectedIds = new Set(players.map((player) => player.id));
   const available = savedPlayers.filter(
@@ -19,18 +18,7 @@ export default function RejoinScreen() {
 
   const join = () => {
     const saved = available.find((player) => player.originalId === selectedId);
-    if (!saved || joining) return;
-
-    setJoining(true);
-    setSavedPlayers(
-      savedPlayers.map((player) =>
-        player.originalId === saved.originalId
-          ? { ...player, currentId: me.id }
-          : player
-      ),
-      true
-    );
-    restorePlayer(me, saved);
+    if (saved) rejoinPlayer(saved.originalId);
   };
 
   return (
@@ -60,7 +48,7 @@ export default function RejoinScreen() {
           <button
             type="button"
             onClick={join}
-            disabled={!selectedId || joining}
+            disabled={!selectedId}
             className="w-full rounded-full bg-blue-500 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-300"
           >
             다시 참가

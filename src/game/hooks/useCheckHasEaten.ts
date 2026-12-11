@@ -1,15 +1,9 @@
-import { usePlayersList, useMultiplayerState } from "playroomkit";
+import { appendAttackLog, usePlayersList } from "@/multiplayer/room";
 import { ANIMALS } from "../config/animals";
 import type { AnimalId } from "../types/animal";
-import type { AttackLog } from "../types/attackLog";
 
 export default function useCheckHasEaten({ round }: { round: number }) {
-  const players = usePlayersList(true);
-
-  const [attackLogs, setAttackLogs] = useMultiplayerState<AttackLog[]>(
-    "attackLogs",
-    []
-  );
+  const players = usePlayersList();
 
   const killPlayer = (playerId: string) => {
     const player = players.find((p) => p.id === playerId);
@@ -50,12 +44,10 @@ export default function useCheckHasEaten({ round }: { round: number }) {
 
     // ✅ 굶어 죽은 포식자 처리
     if (starvedPredators.length > 0) {
-      const nextLogs: AttackLog[] = [...attackLogs];
-
       starvedPredators.forEach((p) => {
         killPlayer(p.id);
 
-        nextLogs.push({
+        appendAttackLog({
           round,
           type: "STARVE",
           attackerId: undefined,
@@ -63,9 +55,6 @@ export default function useCheckHasEaten({ round }: { round: number }) {
           message: `${p.getState("name")}님이 굶어 죽었습니다.`,
         });
       });
-
-      // 🔑 playroomkit 방식
-      setAttackLogs(nextLogs, true);
     }
 
     if (starvedPredators.length === 0) {

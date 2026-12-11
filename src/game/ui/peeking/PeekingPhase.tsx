@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { myPlayer, useIsHost, usePlayersList } from "playroomkit";
+import { myPlayer, useIsHost, usePlayersList } from "@/multiplayer/room";
 import type { AnimalId } from "@/game/types/animal";
 import { animalNameMap } from "@/assets/utils/animalNameMap";
 import Tilt from "react-parallax-tilt";
@@ -23,7 +23,7 @@ export default function PeekingPhase({
 }) {
   const isHost = useIsHost();
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
   const hostId = useSyncHostId();
 
   const myRole = me.getState("role") as AnimalId | null;

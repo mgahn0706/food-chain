@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { myPlayer, usePlayerState } from "playroomkit";
+import { myPlayer, usePlayerState } from "@/multiplayer/room";
 
 export function useMyLobbyPlayer() {
   const me = myPlayer();

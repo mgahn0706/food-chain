@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { myPlayer, usePlayersList } from "playroomkit";
+import { myPlayer, usePlayersList } from "@/multiplayer/room";
 import { Hand } from "lucide-react";
 
 import type { BiomeId } from "@/game/types/biome";
@@ -20,7 +20,7 @@ import DeathScreen from "@/game/components/DeathScreen";
 
 export default function AttackPhasePlayer({ round }: { round: number }) {
   const me = myPlayer();
-  const players = usePlayersList(true);
+  const players = usePlayersList();
 
   const myStatus = me.getState("status");
   const myRole = me.getState("role") as AnimalId | null;

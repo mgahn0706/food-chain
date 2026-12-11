@@ -2,7 +2,7 @@ import { ANIMALS } from "../config/animals";
 import type { AnimalId } from "../types/animal";
 import type { AttackLog, AttackLogType } from "../types/attackLog";
 import { usePlayerStatus } from "./usePlayerStatus";
-import { useMultiplayerState } from "playroomkit";
+import { appendAttackLog } from "@/multiplayer/room";
 
 const MAYBE_INVINCIBLE_PREYS: AnimalId[] = ["MALLARD", "HARE", "DEER", "OTTER"];
 const EXPANDED_INVINCIBLE_PREYS: AnimalId[] = [
@@ -21,26 +21,12 @@ export default function useExecuteAttack({
 }) {
   const { players, getPlayerById, killPlayer, eatPlayer } = usePlayerStatus();
 
-  const [attackLogs, setAttackLogs] = useMultiplayerState<AttackLog[]>(
-    "attackLogs",
-    []
-  );
-
   const pushLog = (
     type: AttackLogType,
     message: string,
     extra?: Partial<AttackLog>
   ) => {
-    const nextLogs: AttackLog[] = [
-      ...attackLogs,
-      {
-        round,
-        type,
-        message,
-        ...extra,
-      },
-    ];
-    setAttackLogs(nextLogs, true);
+    appendAttackLog({ round, type, message, ...extra });
   };
 
   const executeAttack = () => {
